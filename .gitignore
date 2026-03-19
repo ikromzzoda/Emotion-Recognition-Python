@@ -1,0 +1,19 @@
+# Python environment
+venv/
+
+# IDE
+.idea/
+
+# Data
+data/
+
+# ML models / weights
+model
+
+data.txt
+
+# Python cache
+__pycache__/
+*.pyc
+
+face_landmarker.task
