@@ -9,25 +9,41 @@ cap = cv2.VideoCapture(0)
 
 ret, frame = cap.read()
 
+# Список эмоций (индексы должны совпадать с метками в data.txt)
 emotions = ['Angry', 'Happy', 'Neutral', 'Sad', 'Surprised']
 
-while ret:
+while True:
     ret, frame = cap.read()
+    if not ret:
+        break
 
+    # Получаем точки лица
     face_landmarks = get_face_landmarks(frame)
 
-    output = model.predict([face_landmarks])
+    # Проверяем, удалось ли найти лицо
+    if face_landmarks is not None and len(face_landmarks) > 0:
+        # Предсказываем эмоцию
+        # model.predict ожидает 2D массив, поэтому используем [face_landmarks]
+        output = model.predict([face_landmarks])
+        emotion_label = emotions[int(output[0])]
 
-    cv2.putText(frame, emotions[int(output[0])],
-               (10, frame.shape[0] - 1),
-               cv2.FONT_HERSHEY_SIMPLEX,
-               3,
-               (0, 255, 0),
-               5)
+        # Выводим текст на экран
+        cv2.putText(frame, emotion_label,
+                    (50, 50),  # Сместил немного выше для видимости
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    1.5,
+                    (0, 255, 0),
+                    3)
+    else:
+        # Если лицо не найдено
+        cv2.putText(frame, "No Face Detected", (50, 50),
+                    cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
 
-    cv2.imshow('frame', frame)
-    cv2.waitKey(25)
+    cv2.imshow('Emotion Recognition', frame)
 
+    # Выход по нажатию клавиши 'q'
+    if cv2.waitKey(1) & 0xFF == ord('q'):
+        break
 
 cap.release()
 cv2.destroyAllWindows()
