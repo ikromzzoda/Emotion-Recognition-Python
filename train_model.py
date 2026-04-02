@@ -1,38 +1,67 @@
 import pickle
-
 import numpy as np
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
+from sklearn.model_selection import train_test_split, cross_val_score
 from sklearn.metrics import accuracy_score, confusion_matrix
 
-# Load data from txt file
-# Assumes values are separated by spaces or tabs; adjust delimiter if needed
+# LightGBM — в десятки раз быстрее GradientBoosting, поддерживает n_jobs
+try:
+    from lightgbm import LGBMClassifier
+    USE_LGBM = True
+    print("Используем LightGBM (быстро + точно)")
+except ImportError:
+    from sklearn.ensemble import RandomForestClassifier
+    USE_LGBM = False
+    print("LightGBM не найден, используем RandomForest")
+    print("Установить LightGBM: pip install lightgbm")
+
+# Загружаем данные
 data = np.loadtxt('data.txt')
+X = data[:, :-1]
+y = data[:, -1]
 
-# Split features and labels
-X = data[:, :-1]  # all columns except last
-y = data[:, -1]   # last column as label
-
-# Split into train and test sets (60% train, 40% test)
-X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42, stratify=y, shuffle=True)
-
-# Пример с более точными настройками
-clf = RandomForestClassifier(
-    n_estimators=200,      # Увеличили количество деревьев
-    max_depth=10,          # Ограничили глубину, чтобы не переучить
-    min_samples_split=5,   # Узел делится, если в нем хотя бы 5 объектов
-    random_state=42        # Для воспроизводимости результата
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.3, random_state=42, stratify=y, shuffle=True
 )
 
-# Train the model
+if USE_LGBM:
+    model = LGBMClassifier(
+        n_estimators=300,
+        max_depth=6,
+        learning_rate=0.05,
+        num_leaves=63,
+        n_jobs=8,          # все 8 ядер
+        random_state=42,
+        verbose=-1         # без лишних логов
+    )
+else:
+    from sklearn.ensemble import RandomForestClassifier
+    model = RandomForestClassifier(
+        n_estimators=300,
+        max_depth=10,
+        n_jobs=8,
+        random_state=42
+    )
+
+clf = Pipeline([
+    ('scaler', StandardScaler()),
+    ('model', model)
+])
+
+# Кросс-валидация — быстро благодаря n_jobs=8
+print("Запускаем кросс-валидацию (5 фолдов, 8 ядер)...")
+scores = cross_val_score(clf, X, y, cv=5, scoring='accuracy', n_jobs=8)
+print(f"CV Accuracy: {scores.mean() * 100:.1f}% ± {scores.std() * 100:.1f}%")
+
 clf.fit(X_train, y_train)
 
-# Make predictions on test set
 y_pred = clf.predict(X_test)
-
-# Evaluate
-print("Accuracy:", accuracy_score(y_test, y_pred) * 100, "%")
+print(f"Test Accuracy: {accuracy_score(y_test, y_pred) * 100:.1f}%")
+print("Confusion Matrix:")
 print(confusion_matrix(y_test, y_pred))
 
 with open('./model', 'wb') as f:
     pickle.dump(clf, f)
+
+print("Модель сохранена в ./model")
