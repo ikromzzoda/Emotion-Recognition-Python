@@ -18,8 +18,8 @@ except ImportError:
 
 # Загружаем данные
 data = np.loadtxt('data.txt')
-X = data[:, :-1]
-y = data[:, -1]
+X = data[:, :-1]  # Точки (признаки - 1423)
+y = data[:, -1]  # Метки эмоции (0,1,3...)
 
 X_train, X_test, y_train, y_test = train_test_split(
     X, y, test_size=0.3, random_state=42, stratify=y, shuffle=True
